@@ -19,7 +19,7 @@ svg{display:block;width:100%;height:42px;margin-top:8px}details summary{cursor:p
 .tag{display:inline-block;font-size:11px;border:1px solid var(--border);border-radius:6px;padding:1px 6px;margin-left:6px;color:var(--mid)}
 ol.lessons{padding-left:20px}ol.lessons li{margin:0 0 12px}ol.lessons b{display:block}
 </style></head><body><main id="app"><p class="sub">Loading…</p></main>
-<script src="arena-data.js"></script><script src="testing-data.js"></script>
+<script src="arena-data.js"></script><script src="testing-data.js"></script><script src="news-data.js"></script>
 <script>
 (function () {
   var A = window.FIRE_ARENA, T = window.FIRE_TESTS, el = document.getElementById("app");
@@ -62,6 +62,13 @@ ol.lessons{padding-left:20px}ol.lessons li{margin:0 0 12px}ol.lessons b{display:
       '<div class="box"><div class="lab">Open positions</div><div class="val">' + open + '</div></div>' +
       '<div class="box"><div class="lab">BTC / ETH</div><div class="val">' + usd(A.prices.BTC).replace(".00", "") + ' / ' + usd(A.prices.ETH).replace(".00", "") + '</div></div></div>' +
       '<div class="sub" style="margin-top:8px">Paper money on live Binance prices. Orders made on a candle close fill at the next open, with 0.05% fees, 0.02% slippage and real funding every 8 hours. Daily strategies trade a few times a month, so the first days show mostly waiting.</div></div>';
+    var ck = A.checks || {};
+    h += '<div class="card"><div class="name">How realistic is this</div><ul class="sub" style="margin:6px 0 0;padding-left:18px;line-height:1.7">' +
+      '<li>Real data: live Binance prices. Futures accounts trade Binance perpetual-futures candles; the spot account trades spot.</li>' +
+      '<li>Real costs: 0.05% taker fee each side, 0.02% slippage on entries and on stop exits, and the actual Binance funding rate every 8 hours.</li>' +
+      '<li>Real mechanics: orders made on a candle close fill at the next candle open; stops are checked inside each candle (a gap through a stop fills at the open); isolated-margin liquidation is modelled; leverage capped at 2-3x.</li>' +
+      '<li>Not yet real: this runs on a laptop. If it sleeps, the arena catches up afterwards as if it had been awake. Checks in the last 24 hours: <b>' + (ck.last_24h || 0) + '</b> (every 5 minutes would be 288), longest gap: <b>' + (ck.longest_gap_min == null ? "–" : ck.longest_gap_min + " min") + '</b>. Real money would need an always-on server.</li>' +
+      '</ul></div>';
     h += '<h2>Ranking</h2><div class="card"><div class="wrap"><table><thead><tr><th scope="col">#</th><th scope="col">Strategy</th><th scope="col">Candle</th><th scope="col" class="num">Equity</th><th scope="col" class="num">Return</th><th scope="col" class="num">Worst fall</th><th scope="col" class="num">Trades</th><th scope="col" class="num">Win rate</th></tr></thead><tbody>' +
       ranked.map(function (a, i) { return '<tr><td>' + (i + 1) + '</td><td>' + esc(a.id + " " + a.name) + '</td><td>' + esc(a.tf) + '</td><td class="num">' + usd(a.equity) + '</td><td class="num" style="color:' + col(a.ret) + '">' + pct(a.ret) + '</td><td class="num">' + pct(a.mdd) + '</td><td class="num">' + a.n_trades + '</td><td class="num">' + (a.win_rate == null ? "–" : (a.win_rate * 100).toFixed(0) + "%") + '</td></tr>'; }).join("") +
       '</tbody></table></div></div>';
@@ -85,7 +92,29 @@ ol.lessons{padding-left:20px}ol.lessons li{margin:0 0 12px}ol.lessons b{display:
     if (!T) return "";
     return '<div class="card"><ol class="lessons">' + T.lessons.map(function (l) { return '<li><b>' + esc(l.head) + '</b>' + esc(l.body) + '</li>'; }).join("") + '</ol></div>';
   }
-  var views = { live: ["Live test", live], backtests: ["Backtests", backtests], lessons: ["What I learned", lessons] };
+  function news() {
+    var N = window.FIRE_NEWS;
+    if (!N) return '<p class="sub">No news yet. It refreshes every 30 minutes.</p>';
+    var s = N.snapshot || {}, box = function (lab, val, chg) {
+      return '<div class="box"><div class="lab">' + esc(lab) + '</div><div class="val">' + esc(val) + (chg == null ? '' : ' <span style="color:' + col(chg) + ';font-size:12px">' + (chg > 0 ? "+" : "") + chg.toFixed(2) + '%</span>') + '</div></div>';
+    };
+    var h = '<div class="sub">Updated ' + esc(N.updated) + ' UTC from public news feeds and exchange data. Headlines link to their source.</div>' +
+      '<div class="card"><div class="name">Market snapshot</div><div class="grid">' +
+      (s.BTC ? box("Bitcoin", usd(s.BTC.price).replace(/\.\d+$/, ""), s.BTC.chg24h) : '') + (s.ETH ? box("Ethereum", usd(s.ETH.price).replace(/\.\d+$/, ""), s.ETH.chg24h) : '') +
+      (s.fear_greed ? box("Crypto fear and greed", s.fear_greed.value + " · " + s.fear_greed.label, null) : '') +
+      (s["Nifty 50"] ? box("Nifty 50 (" + s["Nifty 50"].date + ")", Math.round(s["Nifty 50"].value).toLocaleString("en-IN"), s["Nifty 50"].chg) : '') +
+      (s["India VIX"] ? box("India VIX", s["India VIX"].value.toFixed(2), s["India VIX"].chg) : '') + '</div></div>';
+    if (N.summary && N.summary.length) {
+      h += '<div class="card"><div class="name">What is happening</div><div class="sub">Five points written by an AI model from the headlines below. Read the sources before acting on any of it.</div><ul style="margin:8px 0 0;padding-left:18px;line-height:1.6">' +
+        N.summary.map(function (b) { var m = b.match(/^([^:]{3,40}):\s*(.*)$/); return '<li>' + (m ? '<b>' + esc(m[1]) + ':</b> ' + esc(m[2]) : esc(b)) + '</li>'; }).join("") + '</ul></div>';
+    }
+    h += N.sections.map(function (sec) {
+      return '<div class="card"><div class="name">' + esc(sec.name) + '</div>' + (sec.items.length ? '<ul style="margin:6px 0 0;padding-left:18px;line-height:1.55">' +
+        sec.items.map(function (it) { var u = /^https?:\/\//i.test(it.link) ? it.link.replace(/"/g, "%22").replace(/</g, "%3C") : "#"; return '<li><a href="' + u + '" target="_blank" rel="noopener" style="color:var(--text)">' + esc(it.title) + '</a> <span class="sub">' + esc(it.source) + (it.time ? ' · ' + esc(it.time) + ' UTC' : '') + '</span></li>'; }).join("") + '</ul>' : '<div class="sub">No fresh headlines.</div>') + '</div>';
+    }).join("");
+    return h;
+  }
+  var views = { live: ["Live test", live], news: ["News and world", news], backtests: ["Backtests", backtests], lessons: ["What I learned", lessons] };
   var cur = (location.hash || "#live").slice(1); if (!views[cur]) cur = "live";
   function render() {
     el.innerHTML = '<h1>FIRE Testing Lab</h1><div class="sub">Paper trading only, no real money and no advice. ' + (A ? 'Live since ' + esc(A.started) + ' UTC, updated ' + esc(A.updated) + ' UTC.' : '') + '</div>' +
