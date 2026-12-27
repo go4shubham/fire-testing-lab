@@ -19,7 +19,7 @@ svg{display:block;width:100%;height:42px;margin-top:8px}details summary{cursor:p
 .tag{display:inline-block;font-size:11px;border:1px solid var(--border);border-radius:6px;padding:1px 6px;margin-left:6px;color:var(--mid)}
 ol.lessons{padding-left:20px}ol.lessons li{margin:0 0 12px}ol.lessons b{display:block}
 </style></head><body><main id="app"><p class="sub">Loading…</p></main>
-<script src="arena-data.js"></script><script src="testing-data.js"></script><script src="news-data.js"></script><script src="rolling-data.js"></script><script src="lab-summary.js"></script><script src="journey-data.js"></script>
+<script src="arena-data.js"></script><script src="testing-data.js"></script><script src="news-data.js"></script><script src="rolling-data.js"></script><script src="lab-summary.js"></script><script src="journey-data.js"></script><script src="content-data.js"></script>
 <script>
 (function () {
   var A = window.FIRE_ARENA, T = window.FIRE_TESTS, el = document.getElementById("app");
@@ -170,7 +170,19 @@ ol.lessons{padding-left:20px}ol.lessons li{margin:0 0 12px}ol.lessons b{display:
     var J = window.FIRE_JOURNEY;
     if (!J || !J.entries.length) return '<p class="sub">The journey log starts with the first day.</p>';
     var list = function (title, xs) { return xs && xs.length ? '<div class="sub" style="margin-top:8px">' + title + '</div><ul style="margin:2px 0 0;padding-left:18px">' + xs.map(function (x) { return '<li>' + esc(x) + '</li>'; }).join("") + '</ul>' : ''; };
-    return '<div class="sub">One entry a day: what the AI-run portfolio did, what the market did, and a 45-60 second video script for the channel, written only from these facts and checked number by number before it is shown.</div>' +
+    var CT = window.FIRE_CONTENT, c = CT && CT.items[0], pkg = '';
+    if (c) {
+      pkg = '<div class="card" style="border-color:#fbbf2466"><div class="top"><span class="name">Today\'s video · ' + esc(c.format) + '</span><span class="sub">Day ' + esc(c.day) + ' · 30-45 seconds · ' + (c.check === "passed" ? "fact-checked" : "held back") + '</span></div>' +
+        (c.check !== "passed" ? '<div class="sub">The draft failed the fact check and was held back.</div>' :
+        '<div class="sub" style="margin-top:6px">Three hooks, pick one:</div><div class="wrap"><table><thead><tr><th scope="col">Style</th><th scope="col">Spoken</th><th scope="col">Text on screen</th><th scope="col">Visual</th></tr></thead><tbody>' +
+          c.hooks.map(function (h) { return '<tr><td>' + esc(h.archetype) + '</td><td>' + esc(h.spoken) + '</td><td style="white-space:pre-line"><b>' + esc(h.text_on_screen) + '</b></td><td>' + esc(h.visual) + '</td></tr>'; }).join("") + '</tbody></table></div>' +
+          '<div class="sub" style="margin-top:10px">Script ([YOU] = the human owner, [FIRE AI] = the AI fund head):</div><div class="wrap"><table><tbody>' +
+          c.script.map(function (s) { return '<tr><td class="num" style="color:var(--mid)">' + esc(s.t) + '</td><td style="white-space:nowrap;color:' + (s.who === "YOU" ? "var(--gold)" : "var(--green)") + '"><b>' + esc(s.who) + '</b></td><td>' + esc(s.line) + '</td></tr>'; }).join("") + '</tbody></table></div>' +
+          '<div class="sub" style="margin-top:8px">Show on screen: ' + (c.on_screen || []).map(esc).join(" · ") + '</div>' +
+          '<div class="sub" style="margin-top:6px">Caption: <b style="color:var(--text)">' + esc(c.caption || "") + '</b> ' + (c.hashtags || []).map(esc).join(" ") + '</div>') +
+        '</div>';
+    }
+    return pkg + '<div class="sub">One entry a day: what the AI-run portfolio did, what the market did, and a 45-60 second video script for the channel, written only from these facts and checked number by number before it is shown.</div>' +
       J.entries.map(function (e) {
         var b = e.btc || {}, t = e.eth || {}, fg = e.fear_greed || {};
         return '<div class="card"><div class="top"><span class="name">Day ' + e.day + ' · ' + esc(e.date) + '</span><span class="eq">' + usd(e.book) + ' <span style="font-size:13px;color:' + col(e.book_today_pct) + '">' + (e.book_today_pct > 0 ? "+" : "") + e.book_today_pct.toFixed(2) + '% today</span></span></div>' +
