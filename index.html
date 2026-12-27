@@ -49,7 +49,8 @@ ol.lessons{padding-left:20px}ol.lessons li{margin:0 0 12px}ol.lessons b{display:
   }
   function live() {
     if (!A) return '<p class="sub">No live data yet.</p>';
-    var book = A.accounts.filter(function (a) { return a.book === "book"; }), side = A.accounts.filter(function (a) { return a.book !== "book"; });
+    var book = A.accounts.filter(function (a) { return a.book === "book"; }), side = A.accounts.filter(function (a) { return a.book === "side"; });
+    var chal = A.accounts.filter(function (a) { return a.book === "challenger"; });
     var tot = book.reduce(function (s, a) { return s + a.equity; }, 0), start = book.length * A.start_each;
     var trades = book.reduce(function (s, a) { return s.concat(a.trades.length ? a.trades : []); }, []);
     var nTr = book.reduce(function (s, a) { return s + a.n_trades; }, 0), wins = book.reduce(function (s, a) { return s + (a.win_rate == null ? 0 : Math.round(a.win_rate * a.n_trades)); }, 0);
@@ -73,6 +74,10 @@ ol.lessons{padding-left:20px}ol.lessons li{margin:0 0 12px}ol.lessons b{display:
       ranked.map(function (a, i) { return '<tr><td>' + (i + 1) + '</td><td>' + esc(a.id + " " + a.name) + '</td><td>' + esc(a.tf) + '</td><td class="num">' + usd(a.equity) + '</td><td class="num" style="color:' + col(a.ret) + '">' + pct(a.ret) + '</td><td class="num">' + pct(a.mdd) + '</td><td class="num">' + a.n_trades + '</td><td class="num">' + (a.win_rate == null ? "–" : (a.win_rate * 100).toFixed(0) + "%") + '</td></tr>'; }).join("") +
       '</tbody></table></div></div>';
     h += '<h2>The ten strategies</h2>' + ranked.map(card).join("");
+    if (chal.length) {
+      var ct = chal.reduce(function (s, a) { return s + a.equity; }, 0), cs = chal.length * A.start_each;
+      h += '<h2>Challengers: your EMA stack and 2R profit lock</h2><div class="sub">$' + A.start_each.toLocaleString() + ' each, outside the $' + start.toLocaleString() + ' book. Together: <b style="color:' + col(ct - cs) + '">' + usd(ct) + ' (' + pct(ct / cs - 1) + ')</b>. Tested first in backtests/ema-rules-2026-12-27.md.</div>' + chal.map(card).join("");
+    }
     h += '<h2>Side tests (outside the $' + start.toLocaleString() + ')</h2><div class="sub">Kept running for what they show: a leverage warning, carry, and fast intraday trading that lost money after costs in testing.</div>' + side.map(card).join("");
     return h;
   }
