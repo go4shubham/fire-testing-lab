@@ -19,7 +19,7 @@ svg{display:block;width:100%;height:42px;margin-top:8px}details summary{cursor:p
 .tag{display:inline-block;font-size:11px;border:1px solid var(--border);border-radius:6px;padding:1px 6px;margin-left:6px;color:var(--mid)}
 ol.lessons{padding-left:20px}ol.lessons li{margin:0 0 12px}ol.lessons b{display:block}
 </style></head><body><main id="app"><p class="sub">Loading…</p></main>
-<script src="arena-data.js"></script><script src="testing-data.js"></script><script src="news-data.js"></script><script src="rolling-data.js"></script><script src="lab-summary.js"></script>
+<script src="arena-data.js"></script><script src="testing-data.js"></script><script src="news-data.js"></script><script src="rolling-data.js"></script><script src="lab-summary.js"></script><script src="journey-data.js"></script>
 <script>
 (function () {
   var A = window.FIRE_ARENA, T = window.FIRE_TESTS, el = document.getElementById("app");
@@ -64,6 +64,25 @@ ol.lessons{padding-left:20px}ol.lessons li{margin:0 0 12px}ol.lessons b{display:
         '<td class="num">' + (y ? y.per_month.toFixed(1) + ', ' + (y.win == null ? '–' : (y.win * 100).toFixed(0) + '%') : '–') + '</td><td class="num">' + (y && y.avg_lev ? y.avg_lev.toFixed(2) + 'x / ' + y.max_lev.toFixed(2) + 'x' : '–') + '</td></tr>'; }).join("") +
       '</tbody></table></div></div>';
   }
+  function benchChart(book) {
+    // The $10,000 paper book against simply holding BTC or ETH, all indexed to 100 at the first reading every book account shares.
+    var px = A.px_log || [];
+    if (px.length < 3) return '<h2>The book against simply holding BTC or ETH</h2><div class="card sub">The chart fills in as the arena logs prices every 5 minutes.</div>';
+    var maps = book.map(function (a) { var m = {}; a.curve.forEach(function (c) { m[c[0]] = c[1]; }); return m; });
+    var pts = px.filter(function (p) { return maps.every(function (m) { return m[p[0]] != null; }); });
+    if (pts.length < 3) return "";
+    var b0 = maps.reduce(function (s, m) { return s + m[pts[0][0]]; }, 0), btc0 = pts[0][1], eth0 = pts[0][2];
+    var series = [["Paper book", "#22c55e", pts.map(function (p) { return maps.reduce(function (s, m) { return s + m[p[0]]; }, 0) / b0 * 100; })],
+                  ["Hold BTC", "#fbbf24", pts.map(function (p) { return p[1] / btc0 * 100; })],
+                  ["Hold ETH", "#3b82f6", pts.map(function (p) { return p[2] / eth0 * 100; })]];
+    var all = [].concat.apply([], series.map(function (s) { return s[2]; })), lo = Math.min.apply(null, all.concat([100])), hi = Math.max.apply(null, all.concat([100])), r = hi - lo || 1;
+    var line = function (v, c) { return '<polyline fill="none" stroke="' + c + '" stroke-width="2" vector-effect="non-scaling-stroke" points="' + v.map(function (y, i) { return (i / (v.length - 1) * 100).toFixed(2) + "," + (95 - (y - lo) / r * 90).toFixed(2); }).join(" ") + '"/>'; };
+    var base = (95 - (100 - lo) / r * 90).toFixed(2);
+    return '<h2>The book against simply holding BTC or ETH</h2><div class="card"><svg viewBox="0 0 100 100" preserveAspectRatio="none" style="height:180px" aria-label="paper book against holding BTC and ETH">' +
+      '<line x1="0" x2="100" y1="' + base + '" y2="' + base + '" stroke="#2a2a3a" stroke-width="0.6" vector-effect="non-scaling-stroke"/>' + series.map(function (s) { return line(s[2], s[1]); }).join("") + '</svg>' +
+      '<div class="sub" style="display:flex;flex-wrap:wrap;gap:6px 16px;margin-top:6px">' + series.map(function (s) { var last = s[2][s[2].length - 1]; return '<span><b style="color:' + s[1] + '">■</b> ' + s[0] + ' ' + (last >= 100 ? "+" : "") + (last - 100).toFixed(2) + '%</span>'; }).join("") +
+      '<span>Since ' + esc(pts[0][0]) + ' UTC, ' + pts.length + ' readings</span></div></div>';
+  }
   function live() {
     if (!A) return '<p class="sub">No live data yet.</p>';
     var book = A.accounts.filter(function (a) { return a.book === "book"; }), side = A.accounts.filter(function (a) { return a.book === "side"; });
@@ -93,6 +112,7 @@ ol.lessons{padding-left:20px}ol.lessons li{margin:0 0 12px}ol.lessons b{display:
     h += '<h2>Ranking</h2><div class="card"><div class="wrap"><table><thead><tr><th scope="col">#</th><th scope="col">Strategy</th><th scope="col">Candle</th><th scope="col" class="num">Equity</th><th scope="col" class="num">Return</th><th scope="col" class="num">Worst fall</th><th scope="col" class="num">Trades</th><th scope="col" class="num">Win rate</th></tr></thead><tbody>' +
       ranked.map(function (a, i) { return '<tr><td>' + (i + 1) + '</td><td>' + esc(a.id + " " + a.name) + '</td><td>' + esc(a.tf) + '</td><td class="num">' + usd(a.equity) + '</td><td class="num" style="color:' + col(a.ret) + '">' + pct(a.ret) + '</td><td class="num">' + pct(a.mdd) + '</td><td class="num">' + a.n_trades + '</td><td class="num">' + (a.win_rate == null ? "–" : (a.win_rate * 100).toFixed(0) + "%") + '</td></tr>'; }).join("") +
       '</tbody></table></div></div>';
+    h += benchChart(book);
     h += rollTable(A.accounts);
     h += '<h2>The ten strategies</h2>' + ranked.map(card).join("");
     if (chal.length) {
@@ -116,7 +136,8 @@ ol.lessons{padding-left:20px}ol.lessons li{margin:0 0 12px}ol.lessons b{display:
   }
   function lessons() {
     if (!T) return "";
-    return '<div class="card"><ol class="lessons">' + T.lessons.map(function (l) { return '<li><b>' + esc(l.head) + '</b>' + esc(l.body) + '</li>'; }).join("") + '</ol></div>';
+    return '<div class="card"><ol class="lessons">' + T.lessons.map(function (l) { return '<li><b>' + esc(l.head) + '</b>' + esc(l.body) + '</li>'; }).join("") + '</ol></div>' +
+      (T.next && T.next.length ? '<h2>What is being tested next</h2><div class="card"><ol class="lessons">' + T.next.map(function (l) { return '<li><b>' + esc(l.head) + '</b>' + esc(l.body) + '</li>'; }).join("") + '</ol></div>' : '');
   }
   function news() {
     var N = window.FIRE_NEWS;
@@ -130,6 +151,11 @@ ol.lessons{padding-left:20px}ol.lessons li{margin:0 0 12px}ol.lessons b{display:
       (s.fear_greed ? box("Crypto fear and greed", s.fear_greed.value + " · " + s.fear_greed.label, null) : '') +
       (s["Nifty 50"] ? box("Nifty 50 (" + s["Nifty 50"].date + ")", Math.round(s["Nifty 50"].value).toLocaleString("en-IN"), s["Nifty 50"].chg) : '') +
       (s["India VIX"] ? box("India VIX", s["India VIX"].value.toFixed(2), s["India VIX"].chg) : '') + '</div></div>';
+    if (s.positioning) {
+      h += '<div class="card"><div class="name">Crypto positioning (Binance futures)</div><div class="sub">How crowded each side is. Open interest is the money in open futures; a big rise with most accounts long means a crowded long that can unwind fast.</div><div class="wrap"><table><thead><tr><th scope="col">Coin</th><th scope="col" class="num">Open interest</th><th scope="col" class="num">7-day change</th><th scope="col" class="num">Accounts long</th><th scope="col" class="num">Funding per 8h</th></tr></thead><tbody>' +
+        Object.keys(s.positioning).map(function (k) { var p = s.positioning[k]; return '<tr><td>' + k + '</td><td class="num">$' + (p.oi_usd / 1e9).toFixed(2) + 'B</td><td class="num" style="color:' + col(p.oi_7d_chg) + '">' + (p.oi_7d_chg > 0 ? "+" : "") + p.oi_7d_chg.toFixed(1) + '%</td><td class="num">' + p.long_pct.toFixed(0) + '%</td><td class="num">' + p.funding.toFixed(4) + '%</td></tr>'; }).join("") +
+        '</tbody></table></div></div>';
+    }
     if (N.summary && N.summary.length) {
       h += '<div class="card"><div class="name">What is happening</div><div class="sub">Five points written by an AI model from the headlines below. Read the sources before acting on any of it.</div><ul style="margin:8px 0 0;padding-left:18px;line-height:1.6">' +
         N.summary.map(function (b) { var m = b.match(/^([^:]{3,40}):\s*(.*)$/); return '<li>' + (m ? '<b>' + esc(m[1]) + ':</b> ' + esc(m[2]) : esc(b)) + '</li>'; }).join("") + '</ul></div>';
@@ -140,7 +166,25 @@ ol.lessons{padding-left:20px}ol.lessons li{margin:0 0 12px}ol.lessons b{display:
     }).join("");
     return h;
   }
-  var views = { live: ["Live test", live], news: ["News and world", news], backtests: ["Backtests", backtests], lessons: ["What I learned", lessons] };
+  function journey() {
+    var J = window.FIRE_JOURNEY;
+    if (!J || !J.entries.length) return '<p class="sub">The journey log starts with the first day.</p>';
+    var list = function (title, xs) { return xs && xs.length ? '<div class="sub" style="margin-top:8px">' + title + '</div><ul style="margin:2px 0 0;padding-left:18px">' + xs.map(function (x) { return '<li>' + esc(x) + '</li>'; }).join("") + '</ul>' : ''; };
+    return '<div class="sub">One entry a day: what the AI-run portfolio did, what the market did, and a 45-60 second video script for the channel, written only from these facts and checked number by number before it is shown.</div>' +
+      J.entries.map(function (e) {
+        var b = e.btc || {}, t = e.eth || {}, fg = e.fear_greed || {};
+        return '<div class="card"><div class="top"><span class="name">Day ' + e.day + ' · ' + esc(e.date) + '</span><span class="eq">' + usd(e.book) + ' <span style="font-size:13px;color:' + col(e.book_today_pct) + '">' + (e.book_today_pct > 0 ? "+" : "") + e.book_today_pct.toFixed(2) + '% today</span></span></div>' +
+          '<div class="grid"><div class="box"><div class="lab">Since start</div><div class="val" style="color:' + col(e.book_vs_start_pct) + '">' + (e.book_vs_start_pct > 0 ? "+" : "") + e.book_vs_start_pct.toFixed(2) + '%</div></div>' +
+          '<div class="box"><div class="lab">Challengers</div><div class="val">' + usd(e.challengers) + '</div></div>' +
+          '<div class="box"><div class="lab">BTC 24h</div><div class="val" style="color:' + col(b.chg24h) + '">' + (b.chg24h == null ? "–" : (b.chg24h > 0 ? "+" : "") + b.chg24h.toFixed(2) + "%") + '</div></div>' +
+          '<div class="box"><div class="lab">Fear and greed</div><div class="val">' + (fg.value == null ? "–" : fg.value + " " + esc(fg.label)) + '</div></div></div>' +
+          list("Opened today", e.opened_today) + list("Closed today", e.closed_today) + list("Open now", e.open_now) + list("Headlines", e.headlines) +
+          list("Side tests (demo accounts, not part of the fund)", e.side_tests_not_part_of_the_fund) +
+          (e.script ? '<details open><summary>Video script, 45-60 seconds (fact-checked)</summary><div style="white-space:pre-wrap;margin-top:6px;line-height:1.6">' + esc(e.script) + '</div></details>' : '<div class="sub" style="margin-top:8px">Video script held back: it failed the fact check.</div>') +
+          '</div>';
+      }).join("");
+  }
+  var views = { live: ["Live test", live], journey: ["Journey", journey], news: ["News and world", news], backtests: ["Backtests", backtests], lessons: ["What I learned", lessons] };
   var cur = (location.hash || "#live").slice(1); if (!views[cur]) cur = "live";
   function render() {
     el.innerHTML = '<h1>FIRE Testing Lab</h1><div class="sub">Paper trading only, no real money and no advice. ' + (A ? 'Live since ' + esc(A.started) + ' UTC, updated ' + esc(A.updated) + ' UTC.' : '') + '</div>' +
