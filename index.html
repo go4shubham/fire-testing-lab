@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>FIRE Testing Lab</title>
+<meta name="description" content="Paper-trading test results for the FIRE fund: ten crypto strategies on live Binance prices, every backtest, and what was learned.">
+<style>
+:root{--bg:#06060b;--card:#0d0d14;--card2:#111119;--border:#1a1a28;--text:#e4e4ec;--mid:#a6a6ba;--green:#22c55e;--red:#ef4444;--gold:#fbbf24}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:14px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
+main{max-width:1100px;margin:0 auto;padding:16px}h1{font-size:22px;margin:4px 0}h2{font-size:16px;margin:18px 0 6px}.sub{color:var(--mid);font-size:12px}
+.tabs{display:flex;gap:6px;margin:14px 0 4px;flex-wrap:wrap}.tab{background:var(--card);border:1px solid var(--border);color:var(--text);border-radius:8px;padding:9px 14px;font:inherit;font-weight:600;cursor:pointer}
+.tab[aria-selected=true]{border-color:var(--green);color:var(--green);background:#0b1a10}
+.card{background:var(--card);border:1px solid var(--border);border-radius:12px;padding:14px;margin-top:12px;min-width:0}
+.top{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;align-items:baseline}.name{font-weight:700}
+.big{font-size:26px;font-weight:800;font-variant-numeric:tabular-nums}.eq{font-size:18px;font-weight:800;font-variant-numeric:tabular-nums}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(130px,100%),1fr));gap:8px;margin-top:8px}
+.box{background:var(--card2);border-radius:8px;padding:8px 10px}.lab{font-size:11px;color:var(--mid)}.val{font-weight:700;font-variant-numeric:tabular-nums}
+.pos{font-size:12px;color:var(--mid);margin-top:8px}.wrap{overflow-x:auto}table{width:100%;border-collapse:collapse;font-size:12px;margin-top:8px}
+td,th{padding:6px 5px;border-top:1px solid var(--border);text-align:left;vertical-align:top}th{color:var(--mid);font-weight:500}.num{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+svg{display:block;width:100%;height:42px;margin-top:8px}details summary{cursor:pointer;color:var(--mid);font-size:12px;margin-top:8px}
+.tag{display:inline-block;font-size:11px;border:1px solid var(--border);border-radius:6px;padding:1px 6px;margin-left:6px;color:var(--mid)}
+ol.lessons{padding-left:20px}ol.lessons li{margin:0 0 12px}ol.lessons b{display:block}
+</style></head><body><main id="app"><p class="sub">Loading…</p></main>
+<script src="arena-data.js"></script><script src="testing-data.js"></script>
+<script>
+(function () {
+  var A = window.FIRE_ARENA, T = window.FIRE_TESTS, el = document.getElementById("app");
+  function esc(t) { return String(t == null ? "" : t).replace(/&/g, "&amp;").replace(/</g, "&lt;"); }
+  function usd(v) { return "$" + Number(v).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
+  function pct(v) { return v == null ? "–" : (v > 0 ? "+" : "") + (v * 100).toFixed(1) + "%"; }
+  function col(v) { return v > 0 ? "var(--green)" : v < 0 ? "var(--red)" : "var(--text)"; }
+  function spark(curve, start) {
+    if (!curve || curve.length < 2) return '<div class="sub" style="margin-top:6px">Equity line appears once the account has a few readings.</div>';
+    var v = curve.map(function (x) { return x[1]; }), lo = Math.min.apply(null, v.concat([start])), hi = Math.max.apply(null, v.concat([start])), r = hi - lo || 1;
+    var pts = v.map(function (y, i) { return (i / (v.length - 1) * 100).toFixed(2) + "," + (40 - (y - lo) / r * 36).toFixed(2); }).join(" ");
+    var base = (40 - (start - lo) / r * 36).toFixed(2);
+    return '<svg viewBox="0 0 100 42" preserveAspectRatio="none" aria-label="equity line"><line x1="0" x2="100" y1="' + base + '" y2="' + base + '" stroke="#2a2a3a" stroke-width="0.6" vector-effect="non-scaling-stroke"/><polyline fill="none" stroke="' + (v[v.length - 1] >= start ? "#22c55e" : "#ef4444") + '" stroke-width="1.6" vector-effect="non-scaling-stroke" points="' + pts + '"/></svg>';
+  }
+  function card(a) {
+    return '<div class="card"><div class="top"><span class="name">' + esc(a.id + " · " + a.name) + '<span class="tag">' + esc(a.tf) + '</span>' + (a.stopped ? '<span class="tag" style="color:var(--red)">kill switch ' + esc(a.stopped) + '</span>' : '') + '</span>' +
+      '<span class="eq" style="color:' + col(a.ret) + '">' + usd(a.equity) + ' <span style="font-size:13px">' + pct(a.ret) + '</span></span></div>' +
+      '<div class="sub">Backtest: ' + esc(a.backtest) + '</div>' +
+      '<div class="grid"><div class="box"><div class="lab">Worst fall</div><div class="val">' + pct(a.mdd) + '</div></div>' +
+      '<div class="box"><div class="lab">Closed trades</div><div class="val">' + a.n_trades + '</div></div>' +
+      '<div class="box"><div class="lab">Win rate</div><div class="val">' + (a.win_rate == null ? "–" : (a.win_rate * 100).toFixed(0) + "%") + '</div></div>' +
+      '<div class="box"><div class="lab">Fees and funding</div><div class="val">' + usd(a.costs) + '</div></div></div>' +
+      '<div class="pos">' + a.positions.map(esc).join(" · ") + '</div>' + spark(a.curve, A.start_each) +
+      (a.trades.length ? '<details><summary>Last ' + a.trades.length + ' closed trades</summary><div class="wrap"><table><thead><tr><th scope="col">Coin</th><th scope="col">Side</th><th scope="col">Opened</th><th scope="col">Closed</th><th scope="col" class="num">Entry</th><th scope="col" class="num">Exit</th><th scope="col" class="num">Lev</th><th scope="col" class="num">On equity</th><th scope="col">Why</th></tr></thead><tbody>' +
+        a.trades.slice().reverse().map(function (t) { return '<tr><td>' + esc(t.coin) + '</td><td>' + (t.side > 0 ? "Long" : "Short") + '</td><td>' + esc(t.open) + '</td><td>' + esc(t.close) + '</td><td class="num">' + t.entry.toLocaleString() + '</td><td class="num">' + t.exit.toLocaleString() + '</td><td class="num">' + t.lev + 'x</td><td class="num" style="color:' + col(t.ret_on_equity) + '">' + pct(t.ret_on_equity) + '</td><td>' + esc(t.why) + '</td></tr>'; }).join("") +
+        '</tbody></table></div></details>' : '') + '</div>';
+  }
+  function live() {
+    if (!A) return '<p class="sub">No live data yet.</p>';
+    var book = A.accounts.filter(function (a) { return a.book === "book"; }), side = A.accounts.filter(function (a) { return a.book !== "book"; });
+    var tot = book.reduce(function (s, a) { return s + a.equity; }, 0), start = book.length * A.start_each;
+    var trades = book.reduce(function (s, a) { return s.concat(a.trades.length ? a.trades : []); }, []);
+    var nTr = book.reduce(function (s, a) { return s + a.n_trades; }, 0), wins = book.reduce(function (s, a) { return s + (a.win_rate == null ? 0 : Math.round(a.win_rate * a.n_trades)); }, 0);
+    var open = book.reduce(function (s, a) { return s + a.positions.filter(function (p) { return /LONG|SHORT/.test(p); }).length; }, 0);
+    var ranked = book.slice().sort(function (x, y) { return y.equity - x.equity; });
+    var h = '<div class="card"><div class="top"><span class="name">The $' + start.toLocaleString() + ' book: ' + book.length + ' strategies, $' + A.start_each.toLocaleString() + ' each</span>' +
+      '<span class="big" style="color:' + col(tot - start) + '">' + usd(tot) + ' <span style="font-size:15px">' + pct(tot / start - 1) + '</span></span></div>' +
+      '<div class="grid"><div class="box"><div class="lab">Closed trades</div><div class="val">' + nTr + '</div></div>' +
+      '<div class="box"><div class="lab">Win rate</div><div class="val">' + (nTr ? (wins / nTr * 100).toFixed(0) + "%" : "–") + '</div></div>' +
+      '<div class="box"><div class="lab">Open positions</div><div class="val">' + open + '</div></div>' +
+      '<div class="box"><div class="lab">BTC / ETH</div><div class="val">' + usd(A.prices.BTC).replace(".00", "") + ' / ' + usd(A.prices.ETH).replace(".00", "") + '</div></div></div>' +
+      '<div class="sub" style="margin-top:8px">Paper money on live Binance prices. Orders made on a candle close fill at the next open, with 0.05% fees, 0.02% slippage and real funding every 8 hours. Daily strategies trade a few times a month, so the first days show mostly waiting.</div></div>';
+    h += '<h2>Ranking</h2><div class="card"><div class="wrap"><table><thead><tr><th scope="col">#</th><th scope="col">Strategy</th><th scope="col">Candle</th><th scope="col" class="num">Equity</th><th scope="col" class="num">Return</th><th scope="col" class="num">Worst fall</th><th scope="col" class="num">Trades</th><th scope="col" class="num">Win rate</th></tr></thead><tbody>' +
+      ranked.map(function (a, i) { return '<tr><td>' + (i + 1) + '</td><td>' + esc(a.id + " " + a.name) + '</td><td>' + esc(a.tf) + '</td><td class="num">' + usd(a.equity) + '</td><td class="num" style="color:' + col(a.ret) + '">' + pct(a.ret) + '</td><td class="num">' + pct(a.mdd) + '</td><td class="num">' + a.n_trades + '</td><td class="num">' + (a.win_rate == null ? "–" : (a.win_rate * 100).toFixed(0) + "%") + '</td></tr>'; }).join("") +
+      '</tbody></table></div></div>';
+    h += '<h2>The ten strategies</h2>' + ranked.map(card).join("");
+    h += '<h2>Side tests (outside the $' + start.toLocaleString() + ')</h2><div class="sub">Kept running for what they show: a leverage warning, carry, and fast intraday trading that lost money after costs in testing.</div>' + side.map(card).join("");
+    return h;
+  }
+  function backtests() {
+    if (!T) return "";
+    return '<div class="sub">Every test, read from its report file. Tuned on one period and judged on a later one wherever the data allowed. Costs included.</div>' +
+      T.sections.map(function (s) {
+        return '<div class="card"><div class="name">' + esc(s.label) + '</div><div class="sub">' + esc(s.title) + '</div>' +
+          s.notes.map(function (n) { return '<div class="sub" style="margin-top:4px">' + esc(n) + '</div>'; }).join("") +
+          s.tables.map(function (t) {
+            return '<div class="wrap"><table><thead><tr>' + t[0].map(function (c) { return '<th scope="col">' + esc(c) + '</th>'; }).join("") + '</tr></thead><tbody>' +
+              t.slice(1).map(function (r) { return '<tr>' + r.map(function (c) { return '<td>' + esc(c) + '</td>'; }).join("") + '</tr>'; }).join("") + '</tbody></table></div>';
+          }).join("") + '<div class="sub" style="margin-top:6px">Source: ' + esc(s.file) + '</div></div>';
+      }).join("");
+  }
+  function lessons() {
+    if (!T) return "";
+    return '<div class="card"><ol class="lessons">' + T.lessons.map(function (l) { return '<li><b>' + esc(l.head) + '</b>' + esc(l.body) + '</li>'; }).join("") + '</ol></div>';
+  }
+  var views = { live: ["Live test", live], backtests: ["Backtests", backtests], lessons: ["What I learned", lessons] };
+  var cur = (location.hash || "#live").slice(1); if (!views[cur]) cur = "live";
+  function render() {
+    el.innerHTML = '<h1>FIRE Testing Lab</h1><div class="sub">Paper trading only, no real money and no advice. ' + (A ? 'Live since ' + esc(A.started) + ' UTC, updated ' + esc(A.updated) + ' UTC.' : '') + '</div>' +
+      '<div class="tabs" role="tablist">' + Object.keys(views).map(function (k) { return '<button class="tab" role="tab" aria-selected="' + (k === cur) + '" data-k="' + k + '">' + views[k][0] + '</button>'; }).join("") + '</div>' +
+      '<div role="tabpanel">' + views[cur][1]() + '</div>';
+    el.querySelectorAll(".tab").forEach(function (b) { b.onclick = function () { cur = b.getAttribute("data-k"); history.replaceState(null, "", "#" + cur); render(); }; });
+  }
+  render();
+})();
+</script></body></html>
