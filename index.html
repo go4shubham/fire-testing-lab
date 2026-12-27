@@ -19,7 +19,7 @@ svg{display:block;width:100%;height:42px;margin-top:8px}details summary{cursor:p
 .tag{display:inline-block;font-size:11px;border:1px solid var(--border);border-radius:6px;padding:1px 6px;margin-left:6px;color:var(--mid)}
 ol.lessons{padding-left:20px}ol.lessons li{margin:0 0 12px}ol.lessons b{display:block}
 </style></head><body><main id="app"><p class="sub">Loading…</p></main>
-<script src="arena-data.js"></script><script src="testing-data.js"></script><script src="news-data.js"></script>
+<script src="arena-data.js"></script><script src="testing-data.js"></script><script src="news-data.js"></script><script src="rolling-data.js"></script>
 <script>
 (function () {
   var A = window.FIRE_ARENA, T = window.FIRE_TESTS, el = document.getElementById("app");
@@ -42,10 +42,26 @@ ol.lessons{padding-left:20px}ol.lessons li{margin:0 0 12px}ol.lessons b{display:
       '<div class="box"><div class="lab">Closed trades</div><div class="val">' + a.n_trades + '</div></div>' +
       '<div class="box"><div class="lab">Win rate</div><div class="val">' + (a.win_rate == null ? "–" : (a.win_rate * 100).toFixed(0) + "%") + '</div></div>' +
       '<div class="box"><div class="lab">Fees and funding</div><div class="val">' + usd(a.costs) + '</div></div></div>' +
-      '<div class="pos">' + a.positions.map(esc).join(" · ") + '</div>' + spark(a.curve, A.start_each) +
+      '<div class="pos">' + a.positions.map(esc).join(" · ") + '</div>' + rollLine(a.id) + spark(a.curve, A.start_each) +
       (a.trades.length ? '<details><summary>Last ' + a.trades.length + ' closed trades</summary><div class="wrap"><table><thead><tr><th scope="col">Coin</th><th scope="col">Side</th><th scope="col">Opened</th><th scope="col">Closed</th><th scope="col" class="num">Entry</th><th scope="col" class="num">Exit</th><th scope="col" class="num">Lev</th><th scope="col" class="num">On equity</th><th scope="col">Why</th></tr></thead><tbody>' +
         a.trades.slice().reverse().map(function (t) { return '<tr><td>' + esc(t.coin) + '</td><td>' + (t.side > 0 ? "Long" : "Short") + '</td><td>' + esc(t.open) + '</td><td>' + esc(t.close) + '</td><td class="num">' + t.entry.toLocaleString() + '</td><td class="num">' + t.exit.toLocaleString() + '</td><td class="num">' + t.lev + 'x</td><td class="num" style="color:' + col(t.ret_on_equity) + '">' + pct(t.ret_on_equity) + '</td><td>' + esc(t.why) + '</td></tr>'; }).join("") +
         '</tbody></table></div></details>' : '') + '</div>';
+  }
+  var R = window.FIRE_ROLLING;
+  function rollCell(x) { return x ? '<span style="color:' + col(x.ret) + '">' + pct(x.ret) + '</span>' : '–'; }
+  function rollLine(id) {
+    var r = R && R.accounts[id];
+    if (!r) return "";
+    return '<div class="sub" style="margin-top:6px">Recent backtest on real prices (refreshed ' + esc(R.updated) + ' UTC): ' +
+      R.windows.filter(function (w) { return r[w]; }).map(function (w) { var x = r[w]; return (w === 365 ? "1 year" : w + " days") + " " + rollCell(x) + " (worst " + pct(x.mdd) + ", " + x.trades + " trades)"; }).join(" · ") + '</div>';
+  }
+  function rollTable(list) {
+    if (!R) return "";
+    var rows = list.filter(function (a) { return R.accounts[a.id]; }).sort(function (x, y) { var a = (R.accounts[x.id]["365"] || {}).ret, b = (R.accounts[y.id]["365"] || {}).ret; return (b == null ? -9 : b) - (a == null ? -9 : a); });
+    return '<h2>Rolling backtests: the last 30 days, 90 days and 1 year</h2><div class="sub">Every strategy re-tested every 30 minutes on the latest real market data: Binance perpetual-futures prices, the real funding history, 0.05% fees and slippage on entries and stops. Same trading code as the live accounts. Updated ' + esc(R.updated) + ' UTC.</div>' +
+      '<div class="card"><div class="wrap"><table><thead><tr><th scope="col">Strategy</th><th scope="col">Candle</th><th scope="col" class="num">30 days</th><th scope="col" class="num">90 days</th><th scope="col" class="num">1 year</th><th scope="col" class="num">1-year worst fall</th><th scope="col" class="num">1-year trades, win %</th></tr></thead><tbody>' +
+      rows.map(function (a) { var r = R.accounts[a.id], y = r["365"]; return '<tr><td>' + esc(a.id + " " + a.name) + '</td><td>' + esc(a.tf) + '</td><td class="num">' + rollCell(r["30"]) + '</td><td class="num">' + rollCell(r["90"]) + '</td><td class="num">' + rollCell(y) + '</td><td class="num">' + (y ? pct(y.mdd) : '–') + '</td><td class="num">' + (y ? y.trades + ', ' + (y.win == null ? '–' : (y.win * 100).toFixed(0) + '%') : '–') + '</td></tr>'; }).join("") +
+      '</tbody></table></div></div>';
   }
   function live() {
     if (!A) return '<p class="sub">No live data yet.</p>';
@@ -73,6 +89,7 @@ ol.lessons{padding-left:20px}ol.lessons li{margin:0 0 12px}ol.lessons b{display:
     h += '<h2>Ranking</h2><div class="card"><div class="wrap"><table><thead><tr><th scope="col">#</th><th scope="col">Strategy</th><th scope="col">Candle</th><th scope="col" class="num">Equity</th><th scope="col" class="num">Return</th><th scope="col" class="num">Worst fall</th><th scope="col" class="num">Trades</th><th scope="col" class="num">Win rate</th></tr></thead><tbody>' +
       ranked.map(function (a, i) { return '<tr><td>' + (i + 1) + '</td><td>' + esc(a.id + " " + a.name) + '</td><td>' + esc(a.tf) + '</td><td class="num">' + usd(a.equity) + '</td><td class="num" style="color:' + col(a.ret) + '">' + pct(a.ret) + '</td><td class="num">' + pct(a.mdd) + '</td><td class="num">' + a.n_trades + '</td><td class="num">' + (a.win_rate == null ? "–" : (a.win_rate * 100).toFixed(0) + "%") + '</td></tr>'; }).join("") +
       '</tbody></table></div></div>';
+    h += rollTable(A.accounts);
     h += '<h2>The ten strategies</h2>' + ranked.map(card).join("");
     if (chal.length) {
       var ct = chal.reduce(function (s, a) { return s + a.equity; }, 0), cs = chal.length * A.start_each;
